@@ -1,6 +1,6 @@
 {
   "name": "mindslice",
-  "version": "0.2.11-1",
+  "version": "0.2.12-1",
   "description": "Portable long-term memory: isolated Markdown slices, standing memory in every session, controlled evolution.",
   "author": {
     "name": "pancerZH"

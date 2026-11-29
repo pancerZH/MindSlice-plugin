@@ -1,12 +1,12 @@
 {
   "target": "antigravity",
-  "plugin_version": "0.2.11-1",
-  "engine_version": "0.2.11",
+  "plugin_version": "0.2.12-1",
+  "engine_version": "0.2.12",
   "page_limit": 15500,
   "hook_slots": 8,
   "engine": {
-    "version": "0.2.11",
-    "url": "https://files.pythonhosted.org/packages/fc/0b/45b2afb133ca0343c8320baf95cee75333077053f69b6ad62895ad4ae247/mindslice-0.2.11-py3-none-any.whl",
-    "sha256": "0d1b2b70d39b444708afff69563e65e31927feb4c68b37030dc8c0f877e99031"
+    "version": "0.2.12",
+    "url": "https://files.pythonhosted.org/packages/d0/3c/8cad2221c1d5ade0a2f588533d96bc943dfc49a203164891ffb8815e4eda/mindslice-0.2.12-py3-none-any.whl",
+    "sha256": "6081664ed880f56bfe374269fce3369688f968e72020d6de39f9695ff9d98996"
   }
 }
