@@ -7,13 +7,13 @@ description: Maintain existing MindSlice memory, resolve overlay lineage and dup
 
 Use this skill for deliberate maintenance and consolidation in an existing workspace. Routine
 agent writes already receive guidance from the MCP server. For building one or more new slices from source
-files or a long document, use [slice-builder](https://github.com/pancerZH/MindSlice/blob/8da12b4248d411a89d213862298bf5bce557fda9/skills/slice-builder/SKILL.md).
+files or a long document, use [slice-builder](https://github.com/pancerZH/MindSlice/blob/ee784c27c4304a8ecfc9b9bb7f481669d89edc8a/skills/slice-builder/SKILL.md).
 
 Commands use the plugin's `mindslice` CLI, by the absolute path the standing memory pages give (it is not on the shell's `PATH`) and with escalated permissions, as those pages say; it targets the plugin's workspace unless you pass `-w <workspace>` or run it inside another MindSlice workspace. All operations have Python `Workspace` methods; MCP exposes only
 `manifest`, `search`, `read` and `write`, so management operations need CLI or Python access.
 
 When authoring or rewriting cards, read the shared
-[card format and retrieval vocabulary](https://github.com/pancerZH/MindSlice/blob/8da12b4248d411a89d213862298bf5bce557fda9/skills/slice-builder/references/card-format.md).
+[card format and retrieval vocabulary](https://github.com/pancerZH/MindSlice/blob/ee784c27c4304a8ecfc9b9bb7f481669d89edc8a/skills/slice-builder/references/card-format.md).
 Preserve source qualifications and unresolved disagreements when merging existing cards; a newer
 write alone does not prove that an older fact is false. Base slices stay read-only to runtime writes.
 
