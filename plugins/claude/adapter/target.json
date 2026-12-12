@@ -1,12 +1,12 @@
 {
   "target": "claude",
-  "plugin_version": "0.2.12-1",
-  "engine_version": "0.2.12",
+  "plugin_version": "0.2.13-1",
+  "engine_version": "0.2.13",
   "page_limit": 9500,
   "hook_slots": 4,
   "engine": {
-    "version": "0.2.12",
-    "url": "https://files.pythonhosted.org/packages/d0/3c/8cad2221c1d5ade0a2f588533d96bc943dfc49a203164891ffb8815e4eda/mindslice-0.2.12-py3-none-any.whl",
-    "sha256": "6081664ed880f56bfe374269fce3369688f968e72020d6de39f9695ff9d98996"
+    "version": "0.2.13",
+    "url": "https://files.pythonhosted.org/packages/73/1e/d87c368599e49b504c611c30b39d178e0d5b164bb73c2336f7c4e02be6e8/mindslice-0.2.13-py3-none-any.whl",
+    "sha256": "6d08d737216592175a4ee42351a99ec7933e4d714506744d347fdd524b54c3a3"
   }
 }
