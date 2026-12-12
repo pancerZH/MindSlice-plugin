@@ -235,8 +235,9 @@ def run_hook(args: list[str]) -> int:
     if core.isolated():  # no memory, no output
         return 0
     cfg = core.target_config()
-    session = str(core.hook_input().get("session_id") or f"ppid-{os.getppid()}")
-    result = core.hook_pages(session, int(cfg["page_limit"]), int(cfg["hook_slots"]))
+    info = core.hook_input()
+    session = str(info.get("session_id") or f"ppid-{os.getppid()}")
+    result = core.hook_pages(session, int(cfg["page_limit"]), int(cfg["hook_slots"]), cwd=core.hook_cwd(info))
     if result.pages:
         sys.stdout.buffer.write((hook_output(result.pages) + "\n").encode("utf-8"))
         sys.stdout.flush()

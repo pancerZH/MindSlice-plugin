@@ -260,6 +260,28 @@ class HookTest(PluginTestCase):
         self.assertNotEqual(new_ids.pop(), old)
         self.assertTrue(any("NEWPHRASE-7731" in r.stdout for r in again))
 
+    def test_project_bound_cards_follow_the_session_directory(self) -> None:
+        from mindslice import Workspace
+
+        ws, proj, game = self.tmp / "ws", self.tmp / "proj", self.tmp / "game.slice"
+        (proj / "src").mkdir(parents=True)
+        game.mkdir()
+        (game / "rules.md").write_text('+++\ntitle = "Game rules"\nload = "always"\n+++\n\nFITNESS-ONLY-4412.\n',
+                                       encoding="utf-8")
+        self.configure(ws)
+        core.ensure_workspace(core.resolve("hook"))
+        with Workspace(ws) as w:
+            w.mount(game, alias="@game")
+        mounts = ws / "mounts.toml"  # the slice mounted last: its table ends the file
+        mounts.write_text(mounts.read_text(encoding="utf-8") + f"projects = [{json.dumps(str(proj))}]\n",
+                          encoding="utf-8")
+        self.assertIn("FITNESS-ONLY-4412", self.hook(1, session="p", host_cwd=proj / "src").stdout)
+        # the same session moved elsewhere (cwd is part of the spool key), and a session without a cwd in its stdin
+        self.assertNotIn("FITNESS-ONLY-4412", self.hook(1, session="p", host_cwd=self.tmp).stdout)
+        self.assertNotIn("FITNESS-ONLY-4412", self.hook(1, session="q").stdout)
+        if helpers.TARGET != "antigravity":  # Antigravity runs hooks in the plugin folder: only stdin names the session's
+            self.assertIn("FITNESS-ONLY-4412", self.hook(1, session="r", cwd=proj).stdout, "the process directory is the default")
+
     def test_overflow_reaches_last_slot(self) -> None:
         ws = self.tmp / "ws"
         self.configure(ws)

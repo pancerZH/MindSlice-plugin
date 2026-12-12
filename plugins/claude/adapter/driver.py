@@ -163,7 +163,7 @@ def run_hook(args: list[str]) -> int:
         return 1
     info = core.hook_input()
     session = str(info.get("session_id") or f"ppid-{os.getppid()}")
-    result = core.hook_pages(session, int(cfg["page_limit"]), slots)
+    result = core.hook_pages(session, int(cfg["page_limit"]), slots, cwd=core.hook_cwd(info))
     if slot == 1:
         _export_env(result.workspace)
     if slot <= len(result.pages):

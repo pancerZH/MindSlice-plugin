@@ -337,7 +337,8 @@ def run_hook(args: list[str]) -> int:
                   or f"ppid-{os.getppid()}")
     try:
         workspace = _hook_workspace()
-        result = core.hook_pages(session, int(cfg["page_limit"]), int(cfg["hook_slots"]), cli_workspace=workspace)
+        result = core.hook_pages(session, int(cfg["page_limit"]), int(cfg["hook_slots"]), cli_workspace=workspace,
+                                 cwd=core.hook_cwd(info))
         pages = list(result.pages)
     except core.PluginError as exc:
         pages = [f"[MindSlice plugin: memory not loaded] {exc}" + COLD_START_HINT]

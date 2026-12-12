@@ -138,15 +138,17 @@ class PluginTestCase(unittest.TestCase):
             os.environ["MINDSLICE_PLUGIN_OPTION_WORKSPACE"] = str(workspace)
             core.write_bridge(Path(os.path.abspath(core.expand_home(str(workspace)))))
 
-    def hook(self, slot: int = 1, session: str = "s1", **kw) -> subprocess.CompletedProcess:
+    def hook(self, slot: int = 1, session: str = "s1", host_cwd: Path | None = None, **kw) -> subprocess.CompletedProcess:
         """Run the session-start hook as the host does; ``stdout`` is the text of page ``slot`` ("" if none).
         Claude runs one process per slot. Antigravity, Codex and DeepSeek Harness run adapter/hook.py once and get
-        every page as JSON."""
+        every page as JSON. ``host_cwd``: the session directory the host puts in the hook's stdin (``cwd``)."""
         import json
         import re
 
+        extra = {"cwd": str(host_cwd)} if host_cwd is not None else {}
+
         if DSH:
-            r = self.run_entry(stdin=json.dumps({"session_id": session, "hook_event_name": "SessionStart"}),
+            r = self.run_entry(stdin=json.dumps({"session_id": session, "hook_event_name": "SessionStart", **extra}),
                                cmd=[sys.executable, str(PLUGIN / "adapter" / "hook.py")], **kw)
             r.raw = r.stdout  # type: ignore[attr-defined]
             pages: list[str] = []
@@ -160,7 +162,7 @@ class PluginTestCase(unittest.TestCase):
 
         if CODEX:
             r = self.run_entry(stdin=json.dumps({"session_id": session, "source": "startup",
-                                                 "hook_event_name": "SessionStart"}),
+                                                 "hook_event_name": "SessionStart", **extra}),
                                cmd=[sys.executable, str(PLUGIN / "adapter" / "hook.py")], **kw)
             r.raw, context = r.stdout, ""  # type: ignore[attr-defined]
             if r.stdout.strip():
@@ -172,9 +174,9 @@ class PluginTestCase(unittest.TestCase):
             r.stdout = r.pages[slot - 1] if slot <= len(r.pages) else ""
             return r
         if CLAUDE:
-            return self.run_entry("hook", str(slot), stdin=json.dumps({"session_id": session, "source": "startup"}),
+            return self.run_entry("hook", str(slot), stdin=json.dumps({"session_id": session, "source": "startup", **extra}),
                                   **kw)
-        r = self.run_entry(stdin=json.dumps({"conversationId": session, "hookEventName": "SessionStart"}),
+        r = self.run_entry(stdin=json.dumps({"conversationId": session, "hookEventName": "SessionStart", **extra}),
                            cmd=[sys.executable, str(PLUGIN / "adapter" / "hook.py")], **kw)
         out = json.loads(r.stdout)
         pages = [s["systemMessage"]["systemMessage"] for s in out.get("injectSteps", [])]

@@ -159,6 +159,12 @@ def hook_input() -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def hook_cwd(info: dict[str, Any]) -> str | None:
+    """The session's working directory from a hook's stdin, if the host sends one (else the process's is used)."""
+    cwd = info.get("cwd")
+    return cwd if isinstance(cwd, str) and cwd.strip() else None
+
+
 # ---------------------------------------------------------------------------
 # engine text, rewritten where it contradicts the plugin's delivery (section 5.2)
 # ---------------------------------------------------------------------------
@@ -424,8 +430,9 @@ class Block:
     card: dict[str, str] | None = None  # {"address", "title"} for a standing card
 
 
-def snapshot(path: Path) -> dict[str, Any]:
-    with Workspace(path) as ws:
+def snapshot(path: Path, cwd: str | None = None) -> dict[str, Any]:
+    """The boot set for a session in ``cwd`` (None: this process's directory), plus the mount summary."""
+    with Workspace(path, cwd=cwd) as ws:
         snap = ws.boot()
         snap["overlay_alias"] = ws.table().overlay.alias
         man = ws.manifest(limit=20, max_folders_per_mount=5, include_always=False)
@@ -690,8 +697,8 @@ class Delivery:
     fixed_units: int
 
 
-def compute_delivery(path: Path, page_limit: int, max_pages: int) -> Delivery:
-    snap = snapshot(path)
+def compute_delivery(path: Path, page_limit: int, max_pages: int, cwd: str | None = None) -> Delivery:
+    snap = snapshot(path, cwd)
     blocks = assemble(path, snap)
     payload = SEP.join(b.text for b in blocks)
     snapshot_id = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:8]
@@ -747,7 +754,7 @@ def _sweep(spool: Path) -> None:
         pass
 
 
-def startup_pages(path: Path, session: str, page_limit: int, max_pages: int) -> list[str]:
+def startup_pages(path: Path, session: str, page_limit: int, max_pages: int, cwd: str | None = None) -> list[str]:
     spool = plugin_data_dir() / "spool"
     spool.mkdir(parents=True, exist_ok=True)
     key = _spool_key(session)
@@ -762,16 +769,17 @@ def startup_pages(path: Path, session: str, page_limit: int, max_pages: int) -> 
                 cached = None
             if (isinstance(cached, dict) and time.time() - cached.get("created", 0) <= SPOOL_TTL
                     and cached.get("fingerprint") == fp and cached.get("workspace") == str(path)
-                    and cached.get("page_limit") == page_limit and cached.get("max_pages") == max_pages):
+                    and cached.get("page_limit") == page_limit and cached.get("max_pages") == max_pages
+                    and cached.get("cwd") == cwd):
                 return list(cached["pages"])
-            pages = compute_delivery(path, page_limit, max_pages).pages
+            pages = compute_delivery(path, page_limit, max_pages, cwd).pages
             atomic_write(cache, json.dumps({"created": time.time(), "fingerprint": fp, "workspace": str(path),
-                                            "page_limit": page_limit, "max_pages": max_pages, "pages": pages},
-                                           ensure_ascii=False))
+                                            "page_limit": page_limit, "max_pages": max_pages, "cwd": cwd,
+                                            "pages": pages}, ensure_ascii=False))
             _sweep(spool)
             return pages
     except LockTimeoutError:
-        return compute_delivery(path, page_limit, max_pages).pages  # the snapshot id exposes any mismatch
+        return compute_delivery(path, page_limit, max_pages, cwd).pages  # the snapshot id exposes any mismatch
     finally:
         lock.close()
 
@@ -782,14 +790,17 @@ class HookResult:
     workspace: Path | None = None
 
 
-def hook_pages(session: str, page_limit: int, max_pages: int, cli_workspace: str | None = None) -> HookResult:
-    """What a session-start hook delivers: the pages, or one diagnostic page when memory cannot load."""
+def hook_pages(session: str, page_limit: int, max_pages: int, cli_workspace: str | None = None,
+               cwd: str | None = None) -> HookResult:
+    """What a session-start hook delivers: the pages, or one diagnostic page when memory cannot load.
+
+    ``cwd`` is the session's working directory, which picks the always-loaded cards of project-bound slices."""
     if isolated():
         return HookResult([])
     target = resolve("hook", cli_workspace)
     try:
         path = ensure_workspace(target)
-        return HookResult(startup_pages(path, session, page_limit, max_pages), path)
+        return HookResult(startup_pages(path, session, page_limit, max_pages, cwd), path)
     except PluginError as exc:
         return HookResult([f"[MindSlice plugin: memory not loaded] {exc}"])
     except Exception as exc:  # never fail a session start; tell the model how to recover instead
