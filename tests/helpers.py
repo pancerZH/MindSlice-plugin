@@ -136,7 +136,8 @@ class PluginTestCase(unittest.TestCase):
             core.bridge_path().unlink(missing_ok=True)
         else:
             os.environ["MINDSLICE_PLUGIN_OPTION_WORKSPACE"] = str(workspace)
-            core.write_bridge(Path(os.path.abspath(core.expand_home(str(workspace)))))
+            core.write_bridge(core.RemoteWorkspace(workspace) if str(workspace).startswith(core.SSH_SCHEME)
+                              else Path(os.path.abspath(core.expand_home(str(workspace)))))
 
     def hook(self, slot: int = 1, session: str = "s1", host_cwd: Path | None = None, **kw) -> subprocess.CompletedProcess:
         """Run the session-start hook as the host does; ``stdout`` is the text of page ``slot`` ("" if none).

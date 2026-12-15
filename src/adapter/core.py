@@ -21,6 +21,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 from bisect import bisect_right
@@ -42,6 +43,7 @@ from mindslice.interfaces.mcp_server import (
     MCPServer,
     ensure_utf8_stdio,
 )
+from mindslice.interfaces.remote import Remote
 from mindslice.operations.boot import HEADER, render_markdown
 from mindslice.storage.locking import WorkspaceLock
 
@@ -57,11 +59,25 @@ UPSTREAM_CONTRACT = (
     "MCPServer.instructions", "MCPServer._mark_seen", "MCPServer.boot_update", "MCPServer.call_tool",
     "MCPServer._tools_call", "MCPServer.serve", "MCPServer.handle",
     "storage.locking.WorkspaceLock", "interfaces.cli.main",
+    "interfaces.remote.Remote.parse", "interfaces.remote.Remote.command",
 )
 
 
 class PluginError(Exception):
     """A plugin-level failure with a message meant for the user (never an upstream `init` hint)."""
+
+
+SSH_SCHEME = "ssh://"
+
+
+class RemoteWorkspace(str):
+    """A workspace on another machine, named ``ssh://[user@]host[:port]/path``: the engine there serves it, reached
+    through the upstream ``ssh://`` support (``mindslice.interfaces.remote``). It stands where a local workspace
+    ``Path`` does; nothing is created or checked on this machine."""
+
+    @property
+    def remote(self) -> Remote:
+        return Remote.parse(str(self))
 
 
 # ---------------------------------------------------------------------------
@@ -288,6 +304,8 @@ def _bootstrap_leftovers_only(path: Path) -> bool:
 
 
 def classify(path: Path) -> str:
+    if isinstance(path, RemoteWorkspace):
+        return WORKSPACE  # its host decides; a missing workspace there surfaces as the engine's own error
     if (path / MOUNTS_FILE).is_file():
         return WORKSPACE
     if not os.path.lexists(path):
@@ -352,6 +370,8 @@ def resolve(entry: str, cli_value: str | None = None) -> Target:
     """The workspace this entry point should serve, by the priority order of section 4.5."""
     for source, get in _candidates(entry, cli_value):
         raw = clean_value(get())
+        if raw and raw.startswith(SSH_SCHEME):
+            return Target(WORKSPACE, RemoteWorkspace(raw), source)
         if raw:
             path = Path(os.path.abspath(expand_home(raw)))
             return Target(classify(path), path, source)
@@ -373,7 +393,14 @@ def occupied_message(path: Path) -> str:
 
 def check_workspace_setting(value: str) -> tuple[Path | None, str | None]:
     """A workspace setting as an absolute path, or ``(None, why)`` when the plugin must not use it: a relative
-    path, or a folder inside the plugin's installation or data folder. ``why`` completes "The workspace <value> "."""
+    path, or a folder inside the plugin's installation or data folder. ``why`` completes "The workspace <value> ".
+    An ``ssh://`` URL names a workspace on another machine and comes back as a ``RemoteWorkspace``."""
+    if value.startswith(SSH_SCHEME):
+        try:
+            Remote.parse(value)
+        except MindSliceError as exc:
+            return None, f"is not a usable SSH workspace URL ({exc.message})"
+        return RemoteWorkspace(value), None
     expanded = expand_home(value)
     if not Path(expanded).is_absolute():
         return None, ("uses an unexpanded shell variable (use ~/... or a full path instead)"
@@ -430,8 +457,49 @@ class Block:
     card: dict[str, str] | None = None  # {"address", "title"} for a standing card
 
 
+REMOTE_TIMEOUT = 25.0  # below the hosts' hook timeouts (Claude: 30 s); ssh gives up connecting after 10 s
+
+
+def remote_engine(workspace: RemoteWorkspace, args: Sequence[str], cwd: str | None) -> list[str]:
+    """The ssh command that runs ``mindslice <args>`` on the workspace's host for a session in ``cwd``."""
+    return workspace.remote.command(args, cwd if cwd is not None else os.getcwd())
+
+
+def remote_snapshot(workspace: RemoteWorkspace, cwd: str | None) -> dict[str, Any]:
+    """``snapshot`` from the workspace's host: its ``boot`` and ``manifest``, fetched over two parallel connections."""
+    queries = (["--compact", "boot"], ["--compact", "manifest", "--limit", "20", "--max-folders", "5", "--no-always"])
+    procs = [subprocess.Popen(remote_engine(workspace, q, cwd), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE) for q in queries]
+    results = []
+    try:
+        for proc in procs:
+            out, err = proc.communicate(timeout=REMOTE_TIMEOUT)
+            if proc.returncode != 0:
+                text = err.decode("utf-8", "replace").strip()
+                hint = (" (the engine there is older than the plugin's: update it to "
+                        f"{ENGINE_VERSION} or later)" if "--cwd" in text else "")
+                raise PluginError(f"the memory workspace {workspace} could not be read from its host{hint}: "
+                                  f"{text or f'exit code {proc.returncode}'}")
+            results.append(json.loads(out.decode("utf-8")))
+    except subprocess.TimeoutExpired:
+        raise PluginError(f"the host of the memory workspace {workspace} did not answer within "
+                          f"{REMOTE_TIMEOUT:.0f} s") from None
+    finally:
+        for proc in procs:
+            if proc.poll() is None:
+                proc.kill()
+    snap, man = results
+    snap.pop("instructions", None)
+    snap["overlay_alias"] = next((m["alias"] for m in man["mounts"] if m.get("kind") == "overlay"), "@overlay")
+    snap["mounts"] = man["mounts"]
+    snap["total_mounts"] = man["total_mounts"]
+    return snap
+
+
 def snapshot(path: Path, cwd: str | None = None) -> dict[str, Any]:
     """The boot set for a session in ``cwd`` (None: this process's directory), plus the mount summary."""
+    if isinstance(path, RemoteWorkspace):
+        return remote_snapshot(path, cwd)
     with Workspace(path, cwd=cwd) as ws:
         snap = ws.boot()
         snap["overlay_alias"] = ws.table().overlay.alias
@@ -460,9 +528,15 @@ def mounts_line(snap: dict[str, Any]) -> str:
     return "Mounted slices: " + ", ".join(items) + ".\n"
 
 
+REMOTE_NOTE = ("This workspace lives on {host} and is used over SSH: reads and writes work as usual, while approving "
+               "staged changes and managing slices (apply, discard, review, bake, mount, rollback, gc) happen on "
+               "that host.\n")
+
+
 def preamble(path: Path, snap: dict[str, Any] | None = None) -> str:
     return ("# MindSlice plugin: standing memory\n\n"
             f"Memory workspace: `{path}`\n"
+            + (REMOTE_NOTE.format(host=path.remote.destination) if isinstance(path, RemoteWorkspace) else "")
             + mounts_line(snap or {})
             # What the pages deliver and when manifest is still needed is said once, by the instructions block below
             # (it also reaches the model through manifest when the pages are missing).
@@ -472,7 +546,7 @@ def preamble(path: Path, snap: dict[str, Any] | None = None) -> str:
             + "".join("\n" + note for note in getattr(driver, "startup_notes", lambda: [])()))
 
 
-def pending_block(snap: dict[str, Any]) -> str | None:
+def pending_block(snap: dict[str, Any], path: Path | None = None) -> str | None:
     items = snap.get("pending_approval") or []
     if not items:
         return None
@@ -480,15 +554,20 @@ def pending_block(snap: dict[str, Any]) -> str | None:
     lines = ["# Changes awaiting the user's approval", "",
              "These staged changes to the always-loaded memory are not active yet:"]
     lines += [f"- {alias}/{i['id']} ({i.get('op', 'write')}): {i['reason']}" for i in items]
-    lines += ["", "Mention them to the user once. They take effect only when the user approves them: in this "
-              f"session with {driver.REVIEW_COMMAND}, or in their own terminal with "
-              f"`{bin_path()} -w <workspace> review`. Never apply or discard them on your own initiative."]
+    if isinstance(path, RemoteWorkspace):
+        where = (f"on {path.remote.destination}, which holds the workspace (`mindslice -w {path.remote.path} "
+                 "review` in a terminal there, or the MindSlice review in a session there)")
+    else:
+        where = (f"in this session with {driver.REVIEW_COMMAND}, or in their own terminal with "
+                 f"`{bin_path()} -w <workspace> review`")
+    lines += ["", f"Mention them to the user once. They take effect only when the user approves them: {where}. "
+              "Never apply or discard them on your own initiative."]
     return "\n".join(lines)
 
 
 def assemble(path: Path, snap: dict[str, Any]) -> list[Block]:
     blocks = [Block(preamble(path, snap), "preamble"), Block(plugin_instructions(), "instructions")]
-    pending = pending_block(snap)
+    pending = pending_block(snap, path)
     if pending:
         blocks.append(Block(pending, "pending approval"))
     if snap["cards"]:
@@ -718,7 +797,10 @@ SPOOL_MAX_AGE = 86400.0
 
 
 def state_fingerprint(root: Path) -> str:
-    """Digest of ``(path, mtime_ns, size)`` over mounts.toml, overlay/ and staging/ (changes there change it)."""
+    """Digest of ``(path, mtime_ns, size)`` over mounts.toml, overlay/ and staging/ (changes there change it).
+    A remote workspace has none here: the spool's few seconds of reuse are its only cache."""
+    if isinstance(root, RemoteWorkspace):
+        return ""
     entries: list[tuple[str, int, int]] = []
 
     def note(p: Path) -> None:
@@ -899,6 +981,103 @@ class PluginMCPServer(MCPServer):
         return {"content": [{"type": "text", "text": json.dumps(shrunk, ensure_ascii=False)}], "isError": False}
 
 
+class RemoteMCPRelay:
+    """The plugin MCP server for a workspace on another machine: the engine's server runs on that host (over SSH)
+    and this relay applies the plugin's delivery to what passes through, as ``PluginMCPServer`` does locally:
+    short instructions, the rewritten tool list and manifest instructions, bounded results. The upstream server
+    there tracks the always-loaded set it delivered (``always_loaded_update``)."""
+
+    def __init__(self, workspace: RemoteWorkspace, stage_writes: bool = False, reinjects: bool | None = None) -> None:
+        self.workspace = workspace
+        self.stage_writes = stage_writes
+        reinjects = driver.reinjects_on_compact if reinjects is None else reinjects
+        self._instructions = plugin_instructions(reinjects)
+        self._tools = plugin_tools(reinjects)
+        self._pending: dict[Any, tuple[str, Any]] = {}  # request id -> (method, tool name)
+        self._lock = threading.Lock()
+
+    def note_request(self, message: Any) -> None:
+        for m in message if isinstance(message, list) else [message]:
+            if isinstance(m, dict) and "id" in m and isinstance(m.get("method"), str):
+                params = m.get("params") if isinstance(m.get("params"), dict) else {}
+                with self._lock:
+                    self._pending[json.dumps(m["id"])] = (m["method"], params.get("name"))
+
+    def rewrite(self, message: Any) -> Any:
+        if isinstance(message, list):
+            return [self.rewrite(m) for m in message]
+        if not isinstance(message, dict) or "id" not in message or not isinstance(message.get("result"), dict):
+            return message
+        with self._lock:
+            method, tool = self._pending.pop(json.dumps(message["id"]), (None, None))
+        result = message["result"]
+        if method == "initialize":
+            result = dict(result, instructions=SHORT_INSTRUCTIONS)
+        elif method == "tools/list":
+            result = dict(result, tools=self._tools)
+        elif method == "tools/call" and not result.get("isError"):
+            try:
+                payload = json.loads(result["content"][0]["text"])
+            except (KeyError, IndexError, TypeError, ValueError):
+                return message
+            if not isinstance(payload, dict):
+                return message
+            changed = shrink_payload(payload)
+            if tool == "manifest" and "instructions" in changed:
+                changed = dict(changed, instructions=self._instructions)
+            if changed is payload:
+                return message
+            result = {"content": [{"type": "text", "text": json.dumps(changed, ensure_ascii=False)}], "isError": False}
+        else:
+            return message
+        return dict(message, result=result)
+
+    def serve(self, stdin: Any, stdout: Any) -> int:
+        """Relay newline-delimited JSON-RPC between the host (``stdin``/``stdout``, text) and the engine there."""
+        args = ["mcp", "--stage-writes"] if self.stage_writes else ["mcp"]
+        proc = subprocess.Popen(remote_engine(self.workspace, args, None), stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE)
+        write_lock = threading.Lock()
+
+        def downstream() -> None:
+            assert proc.stdout is not None
+            for raw in proc.stdout:
+                line = raw.decode("utf-8").strip()
+                if not line:
+                    continue
+                try:
+                    line = json.dumps(self.rewrite(json.loads(line)), ensure_ascii=False)
+                except ValueError:
+                    pass  # not JSON: passed on as it came
+                with write_lock:
+                    stdout.write(line + "\n")
+                    stdout.flush()
+
+        reader = threading.Thread(target=downstream, daemon=True)
+        reader.start()
+        assert proc.stdin is not None
+        try:
+            for line in stdin:
+                if not line.strip():
+                    continue
+                try:
+                    self.note_request(json.loads(line))
+                except ValueError:
+                    pass  # the engine answers with a parse error
+                proc.stdin.write(line.rstrip("\r\n").encode("utf-8") + b"\n")
+                proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass  # the connection closed; its exit code says why
+        finally:
+            try:
+                proc.stdin.close()
+            except OSError:
+                pass
+        code = proc.wait()
+        reader.join(timeout=5)
+        return code
+
+
 class IsolatedMCPServer(MCPServer):
     """``MINDSLICE_PLUGIN_ISOLATE=1``: answers the protocol, exposes nothing, never opens a workspace."""
 
@@ -941,6 +1120,8 @@ def run_mcp(argv: Sequence[str]) -> int:
         path = ensure_workspace(resolve("mcp", ns.workspace))
         if not ns.selftest:
             write_bridge(path)
+        if isinstance(path, RemoteWorkspace):
+            return RemoteMCPRelay(path, driver.stage_writes_enabled()).serve(sys.stdin, sys.stdout)
         with Workspace(path) as ws:
             PluginMCPServer(ws, driver.stage_writes_enabled()).serve(sys.stdin, sys.stdout)
     except PluginError as exc:

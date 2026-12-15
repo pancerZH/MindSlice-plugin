@@ -28,7 +28,9 @@ codex plugin add mindslice@mindslice
    (that launcher exists once the hook has run; before, use `bin/mindslice` in the plugin folder,
    `~/.codex/plugins/cache/mindslice/mindslice/<version>/`). An existing MindSlice workspace (a folder with
    `mounts.toml`) is used as is; a new path or an empty folder is initialized at the next session start; a
-   folder that already holds other files is refused, and nothing is written to it. Add `--stage-writes true` to
+   folder that already holds other files is refused, and nothing is written to it. A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine there
+   serves it over SSH (key login without a prompt; MindSlice 0.2.14 or later on that host); approving staged
+   changes and managing slices happen on that host. Add `--stage-writes true` to
    send every change the agent makes to staging for your approval (recommended for small local models).
 3. Start a new session, then run `$mindslice:setup` to seed the memory and verify that it reaches the model.
 

@@ -33,7 +33,9 @@ refreshed after compaction), and changes to always-loaded memory wait for your a
    `bin\mindslice.cmd` or `bin/mindslice` inside the installed `plugins/deepseek-harness` directory.)
    An existing MindSlice workspace (a folder with `mounts.toml`) is used as is; a new path or an empty folder
    is initialized at the next session start; a folder that already holds other files is refused, and nothing is
-   written to it. Add `--stage-writes true` to send every write to staging for your approval (recommended for
+   written to it. A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine there
+   serves it over SSH (key login without a prompt; MindSlice 0.2.14 or later on that host); approving staged
+   changes and managing slices happen on that host. Add `--stage-writes true` to send every write to staging for your approval (recommended for
    small local models).
 4. Start a new session, then run `/mindslice-setup` to seed the workspace and verify delivery.
 
