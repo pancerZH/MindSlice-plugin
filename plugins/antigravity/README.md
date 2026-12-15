@@ -18,7 +18,7 @@ page on the Customizations page of the Antigravity app), turn **mindslice** on a
 - **Memory workspace**: the absolute path of a folder. An existing MindSlice workspace (a folder with
   `mounts.toml`) is used as is; a new path or an empty folder is initialized as a new workspace; a folder that
   already holds other files is refused, and nothing is written to it. A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine there
-  serves it over SSH (key login without a prompt; MindSlice 0.2.14 or later on that host); approving staged
+  serves it over SSH (key login without a prompt; a MindSlice on that host whose `mindslice --help` lists `--cwd`); approving staged
   changes and managing slices happen on that host.
 - **Review every write**: `false`, or `true` to send every change the agent makes to staging for your approval
   (recommended for small local models).
