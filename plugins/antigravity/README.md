@@ -17,7 +17,9 @@ page on the Customizations page of the Antigravity app), turn **mindslice** on a
 
 - **Memory workspace**: the absolute path of a folder. An existing MindSlice workspace (a folder with
   `mounts.toml`) is used as is; a new path or an empty folder is initialized as a new workspace; a folder that
-  already holds other files is refused, and nothing is written to it.
+  already holds other files is refused, and nothing is written to it. A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine there
+  serves it over SSH (key login without a prompt; MindSlice 0.2.14 or later on that host); approving staged
+  changes and managing slices happen on that host.
 - **Review every write**: `false`, or `true` to send every change the agent makes to staging for your approval
   (recommended for small local models).
 
@@ -32,10 +34,10 @@ it. Tested with the Antigravity CLI on Linux and Windows, and the Antigravity ap
 behave like Linux, and is not verified yet.
 
 The plugin does not bundle the MindSlice engine. In the first conversation it downloads the pinned release
-from PyPI (`mindslice==0.2.13`, a 150 KB pure-Python wheel with no dependencies), checks its sha256 and unpacks
+from PyPI (`mindslice==0.2.14`, a 150 KB pure-Python wheel with no dependencies), checks its sha256 and unpacks
 it into the plugin's data directory, where it stays across plugin updates. That first conversation needs
 internet access (`HTTPS_PROXY` is honoured). Offline, install it yourself first:
-`python3.12 -m pip install --user mindslice==0.2.13`, or download the wheel and set `MINDSLICE_PLUGIN_WHEEL`
+`python3.12 -m pip install --user mindslice==0.2.14`, or download the wheel and set `MINDSLICE_PLUGIN_WHEEL`
 to the file.
 
 ## What the plugin provides

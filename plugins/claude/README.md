@@ -18,6 +18,11 @@ When asked for **Memory workspace**, enter a folder:
 - a new path or an empty folder is initialized as a new workspace;
 - a folder that already holds other files is refused, and nothing is written to it.
 
+A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine on that host serves it
+over SSH (key login without a prompt; that host needs MindSlice 0.2.14 or later). Reads and writes work as
+usual, and project-bound standing cards follow this machine's session directory; approving staged changes
+and managing slices (`apply`, `review`, `bake`, `mount`, …) happen on that host.
+
 Start a new session, then run `/mindslice:setup` to seed the memory and verify that it reaches the model.
 
 Requirements: Python 3.12 or newer somewhere on the machine (`python3.12`/`python3.13` on `PATH`, Homebrew,
@@ -29,10 +34,10 @@ python.org (the plugin starts it with the `py` launcher). Without Git Bash, Clau
 PowerShell, which this plugin does not support yet.
 
 The plugin does not bundle the MindSlice engine. In the first session it downloads the pinned release from
-PyPI (`mindslice==0.2.13`, a 150 KB pure-Python wheel with no dependencies), checks its sha256 and unpacks it
+PyPI (`mindslice==0.2.14`, a 150 KB pure-Python wheel with no dependencies), checks its sha256 and unpacks it
 into the plugin's data directory, where it stays across plugin updates. That first session needs internet
 access (`HTTPS_PROXY` is honoured). Offline, install it yourself first:
-`python3.12 -m pip install --user mindslice==0.2.13`, or download the wheel and set `MINDSLICE_PLUGIN_WHEEL`
+`python3.12 -m pip install --user mindslice==0.2.14`, or download the wheel and set `MINDSLICE_PLUGIN_WHEEL`
 to the file.
 
 ## What the plugin provides

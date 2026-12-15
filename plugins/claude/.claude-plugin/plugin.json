@@ -1,6 +1,6 @@
 {
   "name": "mindslice",
-  "version": "0.2.13-1",
+  "version": "0.2.14-1",
   "description": "Portable long-term memory: isolated Markdown slices, standing memory in every session, controlled evolution.",
   "author": {
     "name": "pancerZH"
@@ -19,7 +19,7 @@
       "type": "directory",
       "required": true,
       "title": "Memory workspace",
-      "description": "Folder that holds your memory. An existing MindSlice workspace is used as is; a new or empty folder is initialized."
+      "description": "Folder that holds your memory. An existing MindSlice workspace is used as is; a new or empty folder is initialized. Or ssh://user@host/path for a workspace on another machine."
     },
     "stage_writes": {
       "type": "boolean",

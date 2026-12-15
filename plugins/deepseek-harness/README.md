@@ -33,7 +33,9 @@ refreshed after compaction), and changes to always-loaded memory wait for your a
    `bin\mindslice.cmd` or `bin/mindslice` inside the installed `plugins/deepseek-harness` directory.)
    An existing MindSlice workspace (a folder with `mounts.toml`) is used as is; a new path or an empty folder
    is initialized at the next session start; a folder that already holds other files is refused, and nothing is
-   written to it. Add `--stage-writes true` to send every write to staging for your approval (recommended for
+   written to it. A workspace on another machine is named `ssh://user@host/path/to/workspace`: the engine there
+   serves it over SSH (key login without a prompt; MindSlice 0.2.14 or later on that host); approving staged
+   changes and managing slices happen on that host. Add `--stage-writes true` to send every write to staging for your approval (recommended for
    small local models).
 4. Start a new session, then run `/mindslice-setup` to seed the workspace and verify delivery.
 
@@ -44,9 +46,9 @@ Requirements: Python 3.12 or newer on the machine (`py` launcher or `python` on 
 on POSIX).
 
 The plugin does not bundle the MindSlice engine. On first use it downloads the pinned release from PyPI
-(`mindslice==0.2.13`, a ~150 KB pure-Python wheel with no dependencies), checks its sha256, and unpacks it into
+(`mindslice==0.2.14`, a ~150 KB pure-Python wheel with no dependencies), checks its sha256, and unpacks it into
 the plugin's data folder, where it stays across plugin updates. That first session needs internet access
-(`HTTPS_PROXY` is honoured). Offline, install it yourself first (`python -m pip install --user mindslice==0.2.13`)
+(`HTTPS_PROXY` is honoured). Offline, install it yourself first (`python -m pip install --user mindslice==0.2.14`)
 or set `MINDSLICE_PLUGIN_WHEEL` to the wheel file.
 
 ## What the plugin provides
