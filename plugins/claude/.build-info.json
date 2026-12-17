@@ -1,21 +1,21 @@
 {
   "target": "claude",
-  "plugin_version": "0.2.14-1",
+  "plugin_version": "0.2.15-1",
   "upstream": {
     "repo": "https://github.com/pancerZH/MindSlice",
-    "commit": "4e15a7cd094f3b3fc4de01b133100d817ef51c80",
-    "version": "0.2.14",
+    "commit": "353c2b34590645ff50e7135594fec2b01fc2c2c5",
+    "version": "0.2.15",
     "wheel": {
-      "url": "https://files.pythonhosted.org/packages/38/c1/d1c7eac978ea8ee2dff680ff2b3f9d92b142aae0cd2679a048d345216fa4/mindslice-0.2.14-py3-none-any.whl",
-      "sha256": "212a0496644d1711875c8d0b31c554bf9942922d90bbb7fe9dc6ef5c65ca66b5"
+      "url": "https://files.pythonhosted.org/packages/31/db/0d8abac9864303e876d8ebfbe3085324d1f89c12270a20614d30bdade866/mindslice-0.2.15-py3-none-any.whl",
+      "sha256": "684bded8e71125e760b9a9bed2a20e6331e7d0abe84ec1221739ba22dab50a62"
     }
   },
   "files": {
     ".claude-plugin/icon.png": "c22682a788f779c6a841beca5856a84d36ec2deb4a5da04ba117fe24ed50c083",
-    ".claude-plugin/plugin.json": "c1358af0ebba5120d78247d268024b4c182ec8088695fef40de2875b56e57c9f",
+    ".claude-plugin/plugin.json": "2168b4148a7a404dae98dd571e224d1e480f295f1154da1d3a48464f6b19b681",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "NOTICE": "c59a0c528eef8df48a71b5359c4c356ed5f1ef5283a01a7cc837e59464fd1fbf",
-    "README.md": "2e097817ec7e28825dd8659f87bb29f568e70f96046c06ad0c4769a9cdf85db3",
+    "README.md": "cbbe71a18e289b3ff944b6187a13de66183e4518baf2d7be9cd69215394613ca",
     "adapter/core.py": "ac4d4872b8900121963db35fd2fb88f79167f4ff4294367404e2156f72953d43",
     "adapter/driver.py": "52a48b8d96cc9476ddbebb4b777925cc97001a8f31c0b479497b05644834b4f8",
     "adapter/entry.py": "5cb621c27c6c34cb948e1c96623aa8d01d8992adb4bdc03f81752ede0ee376af",
@@ -26,11 +26,11 @@
     "adapter/mcp": "3890f7faa3061a2c64e26c58fa77229ef8a277508efcdbdc7eb30bc5afba2db7",
     "adapter/mcp.cmd": "9e52763d8b4c9933648927c929c9e2a03bcbe19757d361d356f9a3d2c6a3e619",
     "adapter/provision.py": "d011e413109504487b6fed08de3d1cfba3b1f00457bbb4e01a9598850d970d1e",
-    "adapter/target.json": "1d920bf77659c8f8fd3184588a2d9cb53b733c27c7dcea1cbc5f1e5b20c55bf1",
+    "adapter/target.json": "6cb81eb2077e2097ab8d7a6f527f036fdbfafb9bd119c0c733820a1257cbc929",
     "hooks/hooks.json": "c344eacdc31ada852b70d35bdc3c739a0fb43605fbd156cf41bf36188951645f",
     "skills/review/SKILL.md": "2d4d7fc5f14a4800806ae681049c3ecc8601b11b96bdb627ac40550d327d8a71",
-    "skills/setup/SKILL.md": "b9ccde2dd6204e20b6e90f0a5b53ed0fd143249eb8f93291e3dbdd3c2fd62891",
+    "skills/setup/SKILL.md": "ae0beeea5ea8bc9d1aba349ff754428c32668dbbe2afee0bc54f8d0de0267a81",
     "skills/setup/uninstall.md": "bb431a4bc60a27ecf34f97fe02965c0c29ebbc5b0693f2ca00952c151572b52e",
-    "skills/slice-maintainer/SKILL.md": "356fa38bf2df4279edca5e12c6d4dda1dca03bbb38835a25262e5d8abe0036d3"
+    "skills/slice-maintainer/SKILL.md": "81be435fc39733b0ed6a64dafaf52986f3687c3486f66d893ad4c61b1cb34ab2"
   }
 }
